@@ -41,21 +41,21 @@ const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 let modalAction=null;
 function ask(title,message,confirmText,action){$("modalTitle").textContent=title;$("modalMessage").textContent=message;$("modalConfirm").textContent=confirmText;modalAction=action;$("modalBackdrop").classList.add("show")}
 function closeModal(){$("modalBackdrop").classList.remove("show");modalAction=null}
-$("modalCancel").onclick=closeModal;$("modalConfirm").onclick=()=>{const action=modalAction;closeModal();if(action)action()};$("modalBackdrop").onclick=e=>{if(e.target===$("modalBackdrop"))closeModal()};
+$("modalCancel").onclick=()=>{ $("modalCancel").textContent="Cancel";$("modalConfirm").textContent="Confirm";closeModal()};$("modalConfirm").onclick=()=>{const action=modalAction;$("modalCancel").textContent="Cancel";$("modalConfirm").textContent="Confirm";closeModal();if(action)action()};$("modalBackdrop").onclick=e=>{if(e.target===$("modalBackdrop"))closeModal()};
 const player=()=>data.players.find(p=>p.id===data.selected);
 function render(){
  $("players").innerHTML=data.players.length?data.players.map(p=>'<div class="player"><button class="pick '+(p.id===data.selected?'active':'')+'" data-pick="'+p.id+'">'+(p.id===data.selected?'● ':'')+esc(p.name)+'</button><span class="score">'+p.score+'</span><button data-del="'+p.id+'" aria-label="Remove '+esc(p.name)+'">×</button></div>').join(""):'<div class="empty">Add your first player above.</div>';
- $("players").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{data.selected=b.dataset.pick;entry="";save();render()});
+ $("players").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{const id=b.dataset.pick;const p=data.players.find(x=>x.id===id);const rounds=data.history.filter(h=>h.id===id);const rows=rounds.length?rounds.map((h,i)=>"Round "+(i+1)+": "+h.points+" points").join("\\n"):"No rounds recorded yet.";const total=rounds.reduce((sum,h)=>sum+h.points,0);$("modalTitle").textContent=p.name+" — Score History";$("modalMessage").textContent=rows+"\\n\\nTotal: "+total+" points";$("modalCancel").textContent="Close";$("modalConfirm").textContent="Select for scoring";modalAction=()=>{data.selected=id;entry="";save();render()};$("modalBackdrop").classList.add("show")});
  $("players").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const id=b.dataset.del;const p=data.players.find(x=>x.id===id);ask("Remove Player?","Remove "+p.name+" and their score from this scorecard?","Remove",()=>{data.players=data.players.filter(x=>x.id!==id);if(data.selected===id)data.selected=data.players[0]?.id||null;data.history=data.history.filter(h=>h.id!==id);save();render()})});
  $("chosen").textContent=player()?player().name:"Choose a player above";
  $("display").textContent=entry||"0";
- $("commit").disabled=!player()||!entry||Number(entry)===0;
+ $("commit").disabled=!player()||entry==="";
  $("commit").style.opacity=$("commit").disabled?".45":"1";
 }
 $("add").onclick=()=>{const name=$("name").value.trim();if(!name)return;if(data.players.some(p=>p.name.toLowerCase()===name.toLowerCase())){ask("Player Already Added","That name is already on the list.","Okay",null);return}const p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,score:0};data.players.push(p);data.selected=p.id;$("name").value="";entry="";save();render()};
 $("name").addEventListener("keydown",e=>{if(e.key==="Enter")$("add").click()});
 $("keys").onclick=e=>{const k=e.target.dataset.key;if(!k)return;if(k==="clear")entry="";else if(k==="back")entry=entry.slice(0,-1);else if(entry.length<5)entry=(entry==="0"?"":entry)+k;render()};
-$("commit").onclick=()=>{const p=player(),points=Number(entry);if(!p||!points)return;const currentIndex=data.players.findIndex(x=>x.id===p.id);data.history.push({id:p.id,points});p.score+=points;data.selected=data.players.length?data.players[(currentIndex+1)%data.players.length].id:null;entry="";save();render()};
+$("commit").onclick=()=>{const p=player(),points=Number(entry);if(!p||entry==="")return;const currentIndex=data.players.findIndex(x=>x.id===p.id);data.history.push({id:p.id,points});p.score+=points;data.selected=data.players.length?data.players[(currentIndex+1)%data.players.length].id:null;entry="";save();render()};
 $("undo").onclick=()=>{const last=data.history.pop();if(!last){ask("Nothing to Undo","There are no scores to undo yet.","Okay",null);return}const p=data.players.find(x=>x.id===last.id);if(p)p.score=Math.max(0,p.score-last.points);save();render()};
 $("reset").onclick=()=>ask("Clear All Scores?","This will reset every player’s score to zero. Player names will stay on the scorecard.","Clear Scores",()=>{data={players:data.players.map(p=>({...p,score:0})),selected:data.selected,history:[]};entry="";save();render()});
 $("clearPlayers").onclick=()=>ask("Clear Scorecard?","This will remove every player and all scores. You’ll start with a completely empty scorecard.","Clear All Players",()=>{data={players:[],selected:null,history:[]};entry="";save();render()});
